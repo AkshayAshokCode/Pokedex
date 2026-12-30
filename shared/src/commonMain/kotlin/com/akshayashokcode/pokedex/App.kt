@@ -1,9 +1,12 @@
 package com.akshayashokcode.pokedex
 
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -25,7 +28,9 @@ import com.akshayashokcode.pokedex.data.Artwork
 import com.akshayashokcode.pokedex.ui.DetailScreen
 import com.akshayashokcode.pokedex.ui.HomeScreen
 import com.akshayashokcode.pokedex.ui.Loading
+import com.akshayashokcode.pokedex.ui.LocalScreenTransition
 import com.akshayashokcode.pokedex.ui.PokedexTheme
+import com.akshayashokcode.pokedex.ui.ScreenTransition
 import com.akshayashokcode.pokedex.ui.ViewerScreen
 import kotlinx.serialization.Serializable
 import okio.Path.Companion.toPath
@@ -34,7 +39,7 @@ import okio.Path.Companion.toPath
 @Serializable private data class DetailRoute(val id: Int)
 @Serializable private data class ViewerRoute(val id: Int, val artwork: Int)
 
-@OptIn(ExperimentalCoilApi::class)
+@OptIn(ExperimentalCoilApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun App(container: AppContainer) {
     setSingletonImageLoaderFactory { context ->
@@ -69,31 +74,38 @@ fun App(container: AppContainer) {
                 return@Surface
             }
             val nav = rememberNavController()
-            NavHost(nav, startDestination = HomeRoute) {
-                composable<HomeRoute> {
-                    HomeScreen(repository, pokedex) { id, list ->
-                        repository.browsing.value = list
-                        nav.navigate(DetailRoute(id)) { launchSingleTop = true }
+            SharedTransitionLayout {
+                val shared = this
+                NavHost(nav, startDestination = HomeRoute) {
+                    composable<HomeRoute> {
+                        CompositionLocalProvider(LocalScreenTransition provides ScreenTransition(shared, this)) {
+                            HomeScreen(repository, pokedex) { id, list ->
+                                repository.browsing.value = list
+                                nav.navigate(DetailRoute(id)) { launchSingleTop = true }
+                            }
+                        }
                     }
-                }
-                composable<DetailRoute> { entry ->
-                    DetailScreen(
-                        repository = repository,
-                        pokedex = pokedex,
-                        startId = entry.toRoute<DetailRoute>().id,
-                        onBack = { nav.popBackStack() },
-                        onOpen = { id ->
-                            // An evolution isn't necessarily in the list being browsed, so it opens on its own.
-                            repository.browsing.value = emptyList()
-                            nav.navigate(DetailRoute(id))
-                        },
-                        onView = { id, artwork -> nav.navigate(ViewerRoute(id, artwork.ordinal)) { launchSingleTop = true } },
-                    )
-                }
-                composable<ViewerRoute> { entry ->
-                    val route = entry.toRoute<ViewerRoute>()
-                    pokedex.byId[route.id]?.let { pokemon ->
-                        ViewerScreen(pokemon, Artwork.entries[route.artwork]) { nav.popBackStack() }
+                    composable<DetailRoute> { entry ->
+                        CompositionLocalProvider(LocalScreenTransition provides ScreenTransition(shared, this)) {
+                            DetailScreen(
+                                repository = repository,
+                                pokedex = pokedex,
+                                startId = entry.toRoute<DetailRoute>().id,
+                                onBack = { nav.popBackStack() },
+                                onOpen = { id ->
+                                    // An evolution isn't necessarily in the list being browsed, so it opens on its own.
+                                    repository.browsing.value = emptyList()
+                                    nav.navigate(DetailRoute(id))
+                                },
+                                onView = { id, artwork -> nav.navigate(ViewerRoute(id, artwork.ordinal)) { launchSingleTop = true } },
+                            )
+                        }
+                    }
+                    composable<ViewerRoute> { entry ->
+                        val route = entry.toRoute<ViewerRoute>()
+                        pokedex.byId[route.id]?.let { pokemon ->
+                            ViewerScreen(pokemon, Artwork.entries[route.artwork]) { nav.popBackStack() }
+                        }
                     }
                 }
             }

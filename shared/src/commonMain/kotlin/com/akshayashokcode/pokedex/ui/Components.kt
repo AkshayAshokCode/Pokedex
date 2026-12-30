@@ -43,6 +43,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.size.Size
 import com.akshayashokcode.pokedex.data.Artwork
 import com.akshayashokcode.pokedex.domain.PokeType
 import com.akshayashokcode.pokedex.domain.Pokemon
@@ -66,8 +69,13 @@ fun ArtworkImage(
     onAllFailed: () -> Unit = {},
 ) {
     var attempt by remember(urls) { mutableIntStateOf(0) }
+    val context = LocalPlatformContext.current
     AsyncImage(
-        model = urls[attempt],
+        // Decoded at one size everywhere (they are only about 500 pixels wide), so a picture that is
+        // already on a card shows on the detail page at once instead of fading in again.
+        model = remember(context, urls, attempt) {
+            ImageRequest.Builder(context).data(urls[attempt]).size(Size.ORIGINAL).build()
+        },
         contentDescription = contentDescription,
         contentScale = ContentScale.Fit,
         onError = { if (attempt < urls.lastIndex) attempt++ else onAllFailed() },
@@ -133,7 +141,10 @@ fun PokemonCard(
                 )
             }
         }
-        PokemonImage(pokemon, Modifier.fillMaxWidth().height(124.dp).padding(vertical = 4.dp))
+        PokemonImage(
+            pokemon,
+            Modifier.fillMaxWidth().height(124.dp).padding(vertical = 4.dp).sharedArtwork(pokemon.id),
+        )
         Text(
             pokemon.name,
             style = MaterialTheme.typography.titleMedium,

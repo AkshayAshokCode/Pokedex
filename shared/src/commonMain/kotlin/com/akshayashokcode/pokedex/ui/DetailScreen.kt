@@ -235,6 +235,7 @@ private fun Hero(
             contentDescription = pokemon.name,
             modifier = Modifier
                 .size(288.dp)
+                .sharedArtwork(pokemon.id)
                 .clip(RoundedCornerShape(32.dp))
                 .clickable(onClickLabel = "View full screen", onClick = onView),
         )

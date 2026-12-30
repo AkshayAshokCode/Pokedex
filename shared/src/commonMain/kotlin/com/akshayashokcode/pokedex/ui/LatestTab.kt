@@ -98,7 +98,7 @@ private fun FeatureCard(pokemon: Pokemon, onClick: () -> Unit) {
             .padding(20.dp),
     ) {
         Column(horizontalAlignment = Alignment.Start) {
-            PokemonImage(pokemon, Modifier.fillMaxWidth().height(230.dp))
+            PokemonImage(pokemon, Modifier.fillMaxWidth().height(230.dp).sharedArtwork(pokemon.id))
             Text(
                 pokemon.name,
                 style = MaterialTheme.typography.headlineSmall,

@@ -49,6 +49,11 @@ DEVELOPMENT_TEAM = ABCDE12345
 
 The Xcode project is generated from `iosApp/project.yml`. After changing that file, run `xcodegen` in `iosApp/`.
 
+## Credits
+
+- Data and artwork: [PokeAPI](https://pokeapi.co)
+- The card-to-detail artwork transition was inspired by [skydoves/pokedex-kmp](https://github.com/skydoves/pokedex-kmp). No code was copied.
+
 ---
 
 A personal fan project. Pokémon and its artwork belong to Nintendo, Game Freak, Creatures and The Pokémon Company.
