@@ -17,6 +17,10 @@ kotlin {
             baseName = "Shared"
             isStatic = true
         }
+        // iPhones can't play Ogg Vorbis, which most cries are.
+        target.compilations.getByName("main").cinterops.create("vorbis") {
+            includeDirs("src/nativeInterop/cinterop/stb")
+        }
     }
 
     android {
@@ -54,6 +58,10 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.ktor.client.okhttp)
+            implementation(libs.androidx.activity.compose)
+            implementation(libs.androidx.camera.camera2)
+            implementation(libs.androidx.camera.lifecycle)
+            implementation(libs.androidx.camera.view)
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)

@@ -1,7 +1,10 @@
 package com.akshayashokcode.pokedex.data
 
+import com.akshayashokcode.pokedex.domain.GoPokemon
+import com.akshayashokcode.pokedex.domain.GoShinies
 import com.akshayashokcode.pokedex.domain.MoveSet
 import com.akshayashokcode.pokedex.domain.Pokedex
+import com.akshayashokcode.pokedex.domain.Pokemon
 import com.akshayashokcode.pokedex.domain.SpeciesDetail
 import com.akshayashokcode.pokedex.resources.Res
 import kotlinx.coroutines.CancellationException
@@ -12,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
@@ -35,6 +39,7 @@ sealed interface Load<out T> {
 class PokedexRepository(
     private val dao: PokedexDao,
     private val api: PokeApi,
+    private val go: GoApi,
     private val scope: CoroutineScope,
 ) {
     /** Null until the first read, which takes a moment on a fresh install. */
@@ -44,6 +49,9 @@ class PokedexRepository(
 
     /** Newest first. */
     val favourites: StateFlow<List<Int>> = dao.favourites().stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    /** Latest first. */
+    val caught: StateFlow<List<CaughtEntity>> = dao.caught().stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /** The list the user opened a Pokémon from, so the detail screen can swipe through the same one. */
     val browsing = MutableStateFlow<List<Int>>(emptyList())
@@ -83,12 +91,26 @@ class PokedexRepository(
         }
     }
 
+    suspend fun isDailyCaught(day: Long): Boolean = dao.caught().first().any { it.day == day }
+
+    fun addCaught(pokemonId: Int, shiny: Boolean, day: Long?) {
+        scope.launch { dao.addCaught(CaughtEntity(pokemonId = pokemonId, shiny = shiny, caughtAt = now(), day = day)) }
+    }
+
     fun species(id: Int): Flow<Load<SpeciesDetail>> =
         cached("species/$id", SpeciesDto.serializer(), { api.species(id) }, { it.toDomain() })
 
     /** Ready(null) when PokeAPI lists no moves for this form. */
     fun moves(pokemonId: Int): Flow<Load<MoveSet?>> =
         cached("moves/$pokemonId", GameMovesDto.serializer().nullable, { api.moves(pokemonId) }, { it?.toDomain() })
+
+    /** Ready(null) when Pokémon GO's data doesn't have this Pokémon. */
+    fun go(pokemon: Pokemon): Flow<Load<GoPokemon?>> = cached(
+        "go/${pokemon.speciesId}", GoSpeciesDto.serializer().nullable, { go.species(pokemon.speciesId) }, { it?.forPokemon(pokemon) },
+    )
+
+    fun goShinies(): Flow<Load<GoShinies>> =
+        cached("go/shinies", GoShiniesDto.serializer(), { go.shinies() }, { it.toDomain() })
 
     /** Emits the saved copy at once, then a fresh one if the saved copy is old or missing. */
     private fun <D, T> cached(

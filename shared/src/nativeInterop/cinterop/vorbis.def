@@ -1,0 +1,12 @@
+package = com.akshayashokcode.pokedex.vorbis
+---
+#define STB_VORBIS_NO_STDIO
+#define STB_VORBIS_NO_PUSHDATA_API
+#include "stb_vorbis.c"
+
+/* Returns samples per channel, or a negative number on failure. Free *output with vorbis_free. */
+static int vorbis_decode(const void *data, int length, int *channels, int *sampleRate, short **output) {
+    return stb_vorbis_decode_memory((const unsigned char *) data, length, channels, sampleRate, output);
+}
+
+static void vorbis_free(short *output) { free(output); }

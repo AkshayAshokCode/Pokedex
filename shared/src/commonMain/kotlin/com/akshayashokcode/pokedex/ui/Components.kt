@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -57,8 +58,10 @@ fun PokemonImage(
     modifier: Modifier = Modifier,
     artwork: Artwork = Artwork.Official,
     contentDescription: String? = null,
+    colorFilter: ColorFilter? = null,
+    onLoaded: () -> Unit = {},
 ) {
-    ArtworkImage(artwork.urlsWithFallback(pokemon.id), contentDescription, modifier)
+    ArtworkImage(artwork.urlsWithFallback(pokemon.id), contentDescription, modifier, colorFilter = colorFilter, onLoaded = onLoaded)
 }
 
 @Composable
@@ -67,6 +70,8 @@ fun ArtworkImage(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     onAllFailed: () -> Unit = {},
+    colorFilter: ColorFilter? = null,
+    onLoaded: () -> Unit = {},
 ) {
     var attempt by remember(urls) { mutableIntStateOf(0) }
     val context = LocalPlatformContext.current
@@ -78,6 +83,8 @@ fun ArtworkImage(
         },
         contentDescription = contentDescription,
         contentScale = ContentScale.Fit,
+        colorFilter = colorFilter,
+        onSuccess = { onLoaded() },
         onError = { if (attempt < urls.lastIndex) attempt++ else onAllFailed() },
         modifier = modifier,
     )

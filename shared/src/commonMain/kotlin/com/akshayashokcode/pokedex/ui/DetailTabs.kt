@@ -55,7 +55,7 @@ import com.akshayashokcode.pokedex.domain.TypeChart
 import com.akshayashokcode.pokedex.domain.Units
 
 @Composable
-private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
+fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier
             .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -72,7 +72,7 @@ private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) 
 }
 
 @Composable
-private fun Fact(label: String, value: String) {
+fun Fact(label: String, value: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(

@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -37,43 +40,58 @@ import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.akshayashokcode.pokedex.AppContainer
 import com.akshayashokcode.pokedex.data.Artwork
+import com.akshayashokcode.pokedex.data.CryPlayer
+import com.akshayashokcode.pokedex.data.CryState
 import com.akshayashokcode.pokedex.data.Load
-import com.akshayashokcode.pokedex.data.PokedexRepository
 import com.akshayashokcode.pokedex.domain.FormKind
 import com.akshayashokcode.pokedex.domain.Pokedex
 import com.akshayashokcode.pokedex.domain.Pokemon
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
 
-enum class DetailTab(val label: String) { About("About"), Stats("Stats"), Evolution("Evolution"), Moves("Moves") }
+enum class DetailTab(val label: String) { About("About"), Stats("Stats"), Evolution("Evolution"), Moves("Moves"), Go("GO") }
 
 /** Swiping sideways moves through the list the Pokémon was opened from. */
 @Composable
 fun DetailScreen(
-    repository: PokedexRepository,
+    container: AppContainer,
     pokedex: Pokedex,
     startId: Int,
     onBack: () -> Unit,
     onOpen: (Int) -> Unit,
     onView: (Int, Artwork) -> Unit,
+    onCamera: (Int, Boolean) -> Unit,
 ) {
+    val repository = container.repository
     val ids = rememberSaveable { repository.browsing.value.takeIf { startId in it } ?: listOf(startId) }
     val pager = rememberPagerState(initialPage = ids.indexOf(startId)) { ids.size }
     // Shared by all pages, so comparing stats across Pokémon is just a swipe.
@@ -84,16 +102,20 @@ fun DetailScreen(
         val opened = pokedex.byId[ids[page]] ?: return@HorizontalPager
         // The pager would place a page's children side by side, so stack them here.
         Box(Modifier.fillMaxSize()) {
-            DetailPage(repository, pokedex, opened, tab, { tab = it }, shiny, { shiny = it }, onBack, onOpen, onView)
+            DetailPage(
+                container, pokedex, opened, pager.settledPage == page, tab, { tab = it }, shiny, { shiny = it }, onBack, onOpen, onView, onCamera,
+            )
         }
     }
 }
 
 @Composable
 private fun DetailPage(
-    repository: PokedexRepository,
+    container: AppContainer,
     pokedex: Pokedex,
     opened: Pokemon,
+    /** On screen, rather than a neighbour waiting to be swiped to. */
+    current: Boolean,
     tab: DetailTab,
     onTab: (DetailTab) -> Unit,
     shiny: Boolean,
@@ -101,7 +123,11 @@ private fun DetailPage(
     onBack: () -> Unit,
     onOpen: (Int) -> Unit,
     onView: (Int, Artwork) -> Unit,
+    onCamera: (Int, Boolean) -> Unit,
 ) {
+    val repository = container.repository
+    val settings = container.settings
+    val device = container.device
     var formId by rememberSaveable { mutableIntStateOf(opened.id) }
     val pokemon = pokedex.byId[formId] ?: opened
     val forms = pokedex.forms(pokemon.speciesId)
@@ -111,13 +137,28 @@ private fun DetailPage(
         .collectAsStateWithLifecycle(Load.Loading)
     val moves by remember(pokemon.id, attempt) { repository.moves(pokemon.id) }
         .collectAsStateWithLifecycle(Load.Loading)
+    // Only asked for once the GO tab is open.
+    val onGo = tab == DetailTab.Go
+    val go by remember(pokemon.id, attempt, onGo) { if (onGo) repository.go(pokemon) else emptyFlow() }
+        .collectAsStateWithLifecycle(Load.Loading)
+    val shinies by remember(attempt, onGo) { if (onGo) repository.goShinies() else emptyFlow() }
+        .collectAsStateWithLifecycle(Load.Loading)
+    val muted by settings.muted.collectAsStateWithLifecycle()
+    var reveal by remember { mutableIntStateOf(0) }
     val brush = typeBrush(pokemon)
     val retry = { attempt++; Unit }
+    val scope = rememberCoroutineScope()
 
     val list = rememberLazyListState()
     val pastArtwork by remember {
         derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 200 }
     }
+
+    val moving = current && !pastArtwork && !device.reduceMotion
+    val seconds = rememberSeconds(moving)
+    val tilt = rememberTilt(moving)
+    // Swiping or going back shouldn't leave the last cry playing.
+    DisposableEffect(current) { onDispose { if (current) container.cries.stop() } }
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -129,10 +170,27 @@ private fun DetailPage(
     ) {
         item(key = "hero") {
             Box(Modifier.fillMaxWidth().background(brush)) {
+                TypeEffects(pokemon.primaryType, seconds, Modifier.matchParentSize())
                 Hero(
+                    container = container,
                     pokemon = pokemon,
                     shiny = shiny,
+                    reveal = reveal,
+                    onReveal = {
+                        // The pages either side change colour too, but quietly.
+                        if (current) reveal++
+                        if (current) scope.launch {
+                            // A rising flutter, then a thump.
+                            for (strength in listOf(0.2f, 0.35f, 0.5f, 0.7f, 1f)) {
+                                device.pulse(strength)
+                                delay(70)
+                            }
+                        }
+                    },
+                    seconds = seconds,
+                    tilt = tilt,
                     onView = { onView(pokemon.id, if (shiny) Artwork.OfficialShiny else Artwork.Official) },
+                    onCamera = { onCamera(pokemon.id, shiny) },
                 )
             }
         }
@@ -143,6 +201,7 @@ private fun DetailPage(
             DetailTab.Stats -> statsTab(pokedex, pokemon)
             DetailTab.Evolution -> evolutionTab(pokedex, pokemon, detail, retry, onOpen)
             DetailTab.Moves -> loaded(moves, retry) { movesTab(it) }
+            DetailTab.Go -> loaded(go, retry) { goTab(pokemon, it, shinies) }
         }
     }
     TopBar(
@@ -150,6 +209,8 @@ private fun DetailPage(
         solid = pastArtwork,
         favourite = pokemon.id in favourites,
         onFavourite = { repository.toggleFavourite(pokemon.id) },
+        muted = muted,
+        onMuted = settings::setMuted,
         shiny = shiny,
         onShiny = onShiny,
         onBack = onBack,
@@ -163,6 +224,8 @@ private fun TopBar(
     solid: Boolean,
     favourite: Boolean,
     onFavourite: () -> Unit,
+    muted: Boolean,
+    onMuted: (Boolean) -> Unit,
     shiny: Boolean,
     onShiny: (Boolean) -> Unit,
     onBack: () -> Unit,
@@ -187,6 +250,13 @@ private fun TopBar(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        IconToggleButton(!muted, { onMuted(!it) }) {
+            Icon(
+                if (muted) AppIcons.SoundOff else AppIcons.Sound,
+                "Sound",
+                tint = MaterialTheme.colorScheme.onBackground,
+            )
+        }
         IconToggleButton(shiny, onShiny) {
             Icon(
                 AppIcons.Sparkle,
@@ -220,25 +290,30 @@ fun <T> LazyListScope.loaded(load: Load<T>, onRetry: () -> Unit, content: LazyLi
 
 @Composable
 private fun Hero(
+    container: AppContainer,
     pokemon: Pokemon,
     shiny: Boolean,
+    reveal: Int,
+    onReveal: () -> Unit,
+    seconds: State<Float>,
+    tilt: State<Offset>,
     onView: () -> Unit,
+    onCamera: () -> Unit,
 ) {
+    val cries = container.cries
     Column(
         Modifier.fillMaxWidth().statusBarsPadding().padding(bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(BarHeight))
-        PokemonImage(
-            pokemon,
-            artwork = if (shiny) Artwork.OfficialShiny else Artwork.Official,
-            contentDescription = pokemon.name,
-            modifier = Modifier
-                .size(288.dp)
-                .sharedArtwork(pokemon.id)
-                .clip(RoundedCornerShape(32.dp))
-                .clickable(onClickLabel = "View full screen", onClick = onView),
-        )
+        Box(Modifier.size(288.dp), contentAlignment = Alignment.Center) {
+            LivingArtwork(
+                pokemon, shiny, seconds, tilt, cries, reveal, onReveal,
+                onTap = { cries.play(pokemon.id) },
+                modifier = Modifier.fillMaxSize().sharedArtwork(pokemon.id),
+            )
+            StarBurst(reveal, Modifier.requiredSize(380.dp))
+        }
         Text(
             pokemon.name,
             style = MaterialTheme.typography.displaySmall,
@@ -259,6 +334,61 @@ private fun Hero(
         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             pokemon.types.forEach { TypeChip(it) }
         }
+        HeroActions(container, pokemon, onView, onCamera)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun HeroActions(container: AppContainer, pokemon: Pokemon, onView: () -> Unit, onCamera: () -> Unit) {
+    val cries = container.cries
+    val cry by cries.current.collectAsState()
+    val retro by container.settings.retroCries.collectAsStateWithLifecycle()
+    FlowRow(
+        Modifier.padding(top = 16.dp, start = 12.dp, end = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        HeroButton(AppIcons.Sound, "Cry") { cries.play(pokemon.id) }
+        if (CryPlayer.hasRetro(pokemon.id)) {
+            HeroButton(null, "Retro", selected = retro) {
+                container.settings.setRetroCries(!retro)
+                cries.play(pokemon.id, retro = !retro)
+            }
+        }
+        HeroButton(AppIcons.Expand, "View", onView)
+        HeroButton(AppIcons.Camera, "Camera", onCamera)
+    }
+    if (cry?.pokemonId == pokemon.id && cry?.state == CryState.Failed) {
+        Text(
+            "Couldn’t load the cry. Check your internet connection.",
+            Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+}
+
+@Composable
+private fun HeroButton(icon: ImageVector?, label: String, onClick: () -> Unit) = HeroButton(icon, label, null, onClick)
+
+/** [selected] is null for a button that isn't a switch. */
+@Composable
+private fun HeroButton(icon: ImageVector?, label: String, selected: Boolean?, onClick: () -> Unit) {
+    val on = selected == true
+    val content = if (on) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurface
+    Row(
+        Modifier
+            .height(40.dp)
+            .clip(CircleShape)
+            .background(if (on) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.surface.copy(alpha = 0.75f))
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { if (selected != null) this.selected = selected }
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (icon != null) Icon(icon, contentDescription = null, Modifier.size(18.dp), tint = content)
+        Text(label, style = MaterialTheme.typography.labelLarge, color = content)
     }
 }
 
@@ -315,7 +445,8 @@ private fun Tabs(selected: DetailTab, onSelect: (DetailTab) -> Unit) {
             val active = tab == selected
             Box(
                 Modifier
-                    .weight(1f)
+                    // Longer labels get more room, so five tabs fit on a phone.
+                    .weight(tab.label.length + 3f)
                     .height(40.dp)
                     .clip(CircleShape)
                     .background(if (active) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.surfaceVariant)

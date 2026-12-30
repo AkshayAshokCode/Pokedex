@@ -37,7 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.akshayashokcode.pokedex.data.PokedexRepository
+import com.akshayashokcode.pokedex.AppContainer
 import com.akshayashokcode.pokedex.domain.Pokedex
 
 /** Opens a Pokémon, along with the list it was picked from. */
@@ -46,19 +46,22 @@ typealias OpenPokemon = (id: Int, list: List<Int>) -> Unit
 private enum class Tab(val label: String, val icon: ImageVector) {
     Browse("Pokédex", AppIcons.Grid),
     Latest("Latest", AppIcons.Sparkle),
+    Play("Play", AppIcons.Ball),
     Favourites("Favourites", AppIcons.Heart),
 }
 
 val GridPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)
 
 @Composable
-fun HomeScreen(repository: PokedexRepository, pokedex: Pokedex, onOpen: OpenPokemon) {
+fun HomeScreen(container: AppContainer, pokedex: Pokedex, play: PlayActions, onOpen: OpenPokemon) {
+    val repository = container.repository
     var tab by rememberSaveable { mutableStateOf(Tab.Browse) }
     val favourites by repository.favourites.collectAsStateWithLifecycle()
     val viewModel = viewModel { BrowseViewModel(repository) }
     // Held here so each tab keeps its place.
     val browseState = rememberLazyGridState()
     val latestState = rememberLazyListState()
+    val playState = rememberLazyGridState()
     val favouritesState = rememberLazyGridState()
 
     Column(Modifier.fillMaxSize()) {
@@ -66,6 +69,7 @@ fun HomeScreen(repository: PokedexRepository, pokedex: Pokedex, onOpen: OpenPoke
             when (tab) {
                 Tab.Browse -> BrowseTab(viewModel, pokedex, favourites, browseState, repository::toggleFavourite, onOpen)
                 Tab.Latest -> LatestTab(pokedex, favourites, latestState, repository::toggleFavourite, onOpen)
+                Tab.Play -> PlayTab(container, pokedex, playState, play, onOpen)
                 Tab.Favourites -> {
                     val saved = favourites.mapNotNull { pokedex.byId[it] }
                     if (saved.isEmpty()) {

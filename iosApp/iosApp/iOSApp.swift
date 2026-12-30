@@ -6,6 +6,10 @@ struct iOSApp: App {
     var body: some Scene {
         WindowGroup {
             ComposeView().ignoresSafeArea()
+                // The home-screen widget opens pokedex://daily.
+                .onOpenURL { url in
+                    if url.host == "daily" { MainViewControllerKt.openDaily() }
+                }
         }
     }
 }

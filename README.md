@@ -11,8 +11,14 @@ Every Pokémon and form, on iPhone and Android, from one Compose Multiplatform c
 - **Latest:** what each recent game added, newest first.
 - **Details:** Pokédex entries, abilities, base stats, damage taken by type, level 100 ranges, evolutions and how they happen, and moves. Swipe sideways for the next Pokémon.
 - **Artwork:** official art, shiny art and 3D renders, full screen with zoom.
+- **Cries:** tap a Pokémon to hear it. It bounces and the phone vibrates in time. *Retro* plays the older game sounds (up to Gen 5), and the speaker button mutes.
+- **Living artwork:** it breathes, tilts with the phone, and has effects for its type. Shiny art arrives with a burst of stars.
+- **Play:** catch the Pokémon of the day or a wild one by flicking a ball, and fill your collection. Or guess Pokémon from the silhouette, or from the cry alone.
+- **Camera:** place a Pokémon in your room, then drag, pinch and take a photo.
+- **GO:** Max CP, stats, best raid moves and shiny availability in Pokémon GO.
+- **Widget:** the Pokémon of the day on your Home Screen.
 - **Favourites:** tap the heart, or hold a card.
-- **Offline:** the full list and base stats ship with the app. Details and artwork are saved once you have seen them.
+- **Offline:** the full list and base stats ship with the app. Details, artwork, cries and GO pages are saved once you have opened them, until the phone needs the space.
 
 New Pokémon appear by themselves: the app checks PokeAPI once a day.
 
@@ -31,6 +37,8 @@ New Pokémon appear by themselves: the app checks PokeAPI once a day.
 ```
 DEVELOPMENT_TEAM = ABCDE12345
 ```
+
+The app and its widget are both signed with that team.
 
 **Tests:**
 
@@ -52,6 +60,9 @@ The Xcode project is generated from `iosApp/project.yml`. After changing that fi
 ## Credits
 
 - Data and artwork: [PokeAPI](https://pokeapi.co)
+- Cries: [PokeAPI/cries](https://github.com/PokeAPI/cries)
+- Pokémon GO data, unofficial: [pokemon-go-api](https://github.com/pokemon-go-api/pokemon-go-api) and [PoGo API](https://pogoapi.net)
+- Sound decoding on iPhone: [stb_vorbis](https://github.com/nothings/stb) by Sean Barrett, public domain or MIT
 - The card-to-detail artwork transition was inspired by [skydoves/pokedex-kmp](https://github.com/skydoves/pokedex-kmp). No code was copied.
 
 ---

@@ -1,9 +1,11 @@
 package com.akshayashokcode.pokedex.data
 
+import androidx.room.AutoMigration
 import androidx.room.ConstructedBy
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
+import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
@@ -46,6 +48,19 @@ data class FavouriteEntity(@PrimaryKey val pokemonId: Int, val addedAt: Long)
 @Entity(tableName = "response")
 data class ResponseEntity(@PrimaryKey val key: String, val json: String, val fetchedAt: Long)
 
+@Entity(tableName = "setting")
+data class SettingEntity(@PrimaryKey val key: String, val value: Int)
+
+/** One caught Pokémon. [day] is set when it was that day's Pokémon. */
+@Entity(tableName = "caught")
+data class CaughtEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val pokemonId: Int,
+    val shiny: Boolean,
+    val caughtAt: Long,
+    val day: Long?,
+)
+
 @Dao
 abstract class PokedexDao {
     @Query("SELECT * FROM pokemon ORDER BY speciesId, id")
@@ -78,6 +93,18 @@ abstract class PokedexDao {
     @Query("DELETE FROM favourite WHERE pokemonId = :id")
     abstract suspend fun removeFavourite(id: Int): Int
 
+    @Query("SELECT * FROM setting")
+    abstract fun settings(): Flow<List<SettingEntity>>
+
+    @Upsert
+    abstract suspend fun saveSetting(setting: SettingEntity)
+
+    @Query("SELECT * FROM caught ORDER BY caughtAt DESC")
+    abstract fun caught(): Flow<List<CaughtEntity>>
+
+    @Insert
+    abstract suspend fun addCaught(caught: CaughtEntity)
+
     @Query("SELECT * FROM response WHERE `key` = :key")
     abstract suspend fun response(key: String): ResponseEntity?
 
@@ -86,8 +113,12 @@ abstract class PokedexDao {
 }
 
 @Database(
-    entities = [PokemonEntity::class, GameEntity::class, FavouriteEntity::class, ResponseEntity::class],
-    version = 1,
+    entities = [
+        PokemonEntity::class, GameEntity::class, FavouriteEntity::class, ResponseEntity::class,
+        SettingEntity::class, CaughtEntity::class,
+    ],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 @ConstructedBy(PokedexDatabaseConstructor::class)
 abstract class PokedexDatabase : RoomDatabase() {

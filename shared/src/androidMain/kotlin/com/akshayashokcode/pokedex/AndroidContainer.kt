@@ -11,6 +11,7 @@ fun createContainer(context: Context): AppContainer {
     return AppContainer(
         database = Room.databaseBuilder<PokedexDatabase>(app, app.getDatabasePath("pokedex.db").absolutePath),
         httpClient = HttpClient(OkHttp),
-        imageCachePath = app.cacheDir.resolve("artwork").absolutePath,
+        cachePath = app.cacheDir.absolutePath,
+        device = AndroidDevice(app),
     )
 }

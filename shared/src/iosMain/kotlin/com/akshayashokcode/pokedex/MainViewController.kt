@@ -18,12 +18,19 @@ private val container by lazy {
         // Application Support is backed up, so favourites survive moving to a new iPhone.
         database = Room.databaseBuilder<PokedexDatabase>(folder(NSApplicationSupportDirectory) + "/pokedex.db"),
         httpClient = HttpClient(Darwin),
-        imageCachePath = folder(NSCachesDirectory) + "/artwork",
+        cachePath = folder(NSCachesDirectory),
+        device = IosDevice(),
     )
 }
 
 @Suppress("FunctionName", "unused") // Called from Swift.
 fun MainViewController(): UIViewController = ComposeUIViewController { App(container) }
+
+/** Called from Swift when the home-screen widget is tapped. */
+@Suppress("unused")
+fun openDaily() {
+    container.openDaily.value = true
+}
 
 @OptIn(ExperimentalForeignApi::class)
 private fun folder(directory: NSSearchPathDirectory): String = NSFileManager.defaultManager.URLForDirectory(

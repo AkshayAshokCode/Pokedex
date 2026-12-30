@@ -21,3 +21,9 @@ if "errors" in body:
 data = body["data"]
 (FILES / "index.json").write_text(json.dumps(body, ensure_ascii=False, separators=(",", ":")))
 print(len(data["species"]), "species,", sum(len(s["pokemon"]) for s in data["species"]), "Pokémon including forms")
+
+# The iPhone widget can't read the app's data, so it gets its own short list: [name, first type], in Pokédex order.
+species = sorted(data["species"], key=lambda s: s["id"])[:1025]  # 1025 as in Daily, in Play.kt.
+daily = [[s["names"][0]["name"], next(p for p in s["pokemon"] if p["main"])["types"][0]["type"]["name"]] for s in species]
+WIDGET = FILES.parents[4] / "iosApp/Widget"
+(WIDGET / "daily.json").write_text(json.dumps(daily, ensure_ascii=False, separators=(",", ":")))
