@@ -1,0 +1,22 @@
+query Moves($id: Int!) {
+  games: versiongroup(
+    limit: 1
+    order_by: [{generation_id: desc}, {id: desc}]
+    where: {pokemonmoves: {pokemon_id: {_eq: $id}, movelearnmethod: {name: {_eq: "level-up"}}}}
+  ) {
+    slug: name
+    moves: pokemonmoves(where: {pokemon_id: {_eq: $id}}, order_by: [{level: asc}, {move: {name: asc}}]) {
+      level
+      method: movelearnmethod { name }
+      move {
+        slug: name
+        power
+        accuracy
+        pp
+        type { name }
+        category: movedamageclass { name }
+        names: movenames(where: {language: {name: {_eq: "en"}}}) { name }
+      }
+    }
+  }
+}

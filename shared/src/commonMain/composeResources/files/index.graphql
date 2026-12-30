@@ -1,0 +1,28 @@
+query PokedexIndex {
+  games: versiongroup(order_by: {id: asc}) { id slug: name gen: generation_id }
+  species: pokemonspecies(order_by: {id: asc}) {
+    id
+    slug: name
+    gen: generation_id
+    legendary: is_legendary
+    mythical: is_mythical
+    baby: is_baby
+    from: evolves_from_species_id
+    chain: evolution_chain_id
+    names: pokemonspeciesnames(where: {language: {name: {_eq: "en"}}}) { name genus }
+    pokemon: pokemons(order_by: {id: asc}) {
+      id
+      slug: name
+      main: is_default
+      height
+      weight
+      types: pokemontypes(order_by: {slot: asc}) { type { name } }
+      stats: pokemonstats(order_by: {stat_id: asc}) { v: base_stat }
+      forms: pokemonforms(order_by: {id: asc}, limit: 1) {
+        mega: is_mega
+        game: version_group_id
+        names: pokemonformnames(where: {language: {name: {_eq: "en"}}}) { form: name full: pokemon_name }
+      }
+    }
+  }
+}
