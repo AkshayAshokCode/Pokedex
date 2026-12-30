@@ -1,0 +1,63 @@
+query SpeciesDetail($id: Int!) {
+  species: pokemonspecies(where: {id: {_eq: $id}}) {
+    captureRate: capture_rate
+    happiness: base_happiness
+    genderRate: gender_rate
+    hatchCounter: hatch_counter
+    growth: growthrate { name }
+    habitat: pokemonhabitat { name }
+    eggGroups: pokemonegggroups { group: egggroup { name } }
+    entries: pokemonspeciesflavortexts(where: {language: {name: {_eq: "en"}}}, order_by: {version_id: desc}) {
+      text: flavor_text
+      version { name }
+    }
+    chain: evolutionchain {
+      species: pokemonspecies(order_by: {order: asc}) {
+        id
+        evolutions: pokemonevolutions(order_by: {id: asc}) {
+          main: is_default
+          trigger: evolutiontrigger { name }
+          minLevel: min_level
+          minHappiness: min_happiness
+          minAffection: min_affection
+          minBeauty: min_beauty
+          minSteps: min_steps
+          minMoveCount: min_move_count
+          minDamage: min_damage_taken
+          time: time_of_day
+          rain: needs_overworld_rain
+          upsideDown: turn_upside_down
+          multiplayer: needs_multiplayer
+          physical: relative_physical_stats
+          item { name }
+          heldItem: ItemByHeldItemId { name }
+          gender { name }
+          location { name }
+          knownMove: move { name }
+          usedMove: usedmove { name }
+          moveType: type { name }
+          region { name }
+          toForm: evolved_pokemon_form { name: form_name }
+          fromForm: required_pokemon_form { name: form_name }
+          partySpecies: PokemonspecyByPartySpeciesId { name }
+          partyType: TypeByPartyTypeId { name }
+          tradeSpecies: PokemonspecyByTradeSpeciesId { name }
+        }
+      }
+    }
+    pokemon: pokemons(order_by: {id: asc}) {
+      id
+      baseExp: base_experience
+      effort: pokemonstats(order_by: {stat_id: asc}) { v: effort }
+      abilities: pokemonabilities(order_by: {slot: asc}) {
+        hidden: is_hidden
+        ability {
+          slug: name
+          names: abilitynames(where: {language: {name: {_eq: "en"}}}) { name }
+          effects: abilityeffecttexts(where: {language: {name: {_eq: "en"}}}) { text: short_effect }
+          flavors: abilityflavortexts(where: {language: {name: {_eq: "en"}}}, order_by: {version_group_id: desc}, limit: 1) { text: flavor_text }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,8 @@
+PRODUCT_BUNDLE_IDENTIFIER = com.akshayashokcode.pokedex
+MARKETING_VERSION = 2.0
+CURRENT_PROJECT_VERSION = 1
+
+// To run on a real iPhone, create Local.xcconfig next to this file with:
+//   DEVELOPMENT_TEAM = <your Apple team ID>
+// It is git-ignored, because this repo is public.
+#include? "Local.xcconfig"

@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Pokédex</string>
+    <string name="daily_widget">Pokémon of the day</string>
+    <string name="today">Today</string>
+</resources>
